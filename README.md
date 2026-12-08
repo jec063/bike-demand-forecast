@@ -21,11 +21,19 @@ From the repository root, this one command verifies or downloads the archives, r
 python pipeline.py baseline
 ```
 
-To download and verify the archives separately, run `python pipeline.py download`. The default cache is the sibling directory `../bike-data`, outside this Git checkout. Both commands accept `--raw-dir PATH`. The initial download is about 6.4 GB. To regenerate into a separate location, pass `--report-dir PATH` and, optionally, `--build-dir PATH`.
+To rebuild the baseline and train, tune and evaluate the gradient-boosted model in one run:
 
+```sh
+python pipeline.py boosted
+```
+
+To download and verify the archives separately, run `python pipeline.py download`. The default cache is the sibling directory `../bike-data`, outside this Git checkout. All commands accept `--raw-dir PATH`. The initial download is about 6.4 GB. To regenerate into a separate location, pass `--report-dir PATH` and, optionally, `--build-dir PATH`.
+
+- [Gradient boosting versus the weekly lag](reports/boosted.md)
 - [Baseline results and coverage checks](reports/baseline.md)
 - `build/hourly_departures.parquet` contains station-hour targets for covered hours, with local wall time and a time-zone-aware instant.
 - `build/holdout_predictions.parquet` contains September targets, lag values, lag timestamps and errors. A missing lag produces a null forecast and is excluded from MAE.
+- `build/boosted_predictions.parquet` contains both September forecasts, actuals and absolute errors for comparison.
 - `build/coverage.json` contains archive metadata, row counts, timestamp bounds and any hours excluded from the station panel.
 
 ## Source and coverage
@@ -42,6 +50,8 @@ CSV timestamps are interpreted as New York wall time. DuckDB groups departures i
 - **Holdout** covers September 1 through September 30, 2025. At the start of each hour, predict the count observed at the same station and local clock hour seven days earlier. A lag is eligible only after its source hour ended and all its recorded rides ended. Earlier September observations can supply lags for later September forecasts. This retrospective evaluation assumes operational access to historical trip-start counts that are a week old. Operational feed availability remains unverified.
 - **Scoring** weights station-hours equally. It reports overall MAE, station MAE and weekday AM (07:00–10:00) and PM (16:00–19:00) errors, with half-open windows. Weekdays are Monday through Friday and include holidays.
 
-## Next experiment
+## Gradient boosting
 
-Compare a gradient-boosted model using calendar features and observed lags. Tune it with rolling validation in April–August, then evaluate the frozen model against the same September protocol.
+The model uses station ID, local hour, day of week, federal holiday flags for the forecast day and the matching day a week earlier, and station counts lagged by 1, 2, 3, 4, 24, 48, 168 and 336 hours. A lag stays missing until its source hour and all its recorded rides have ended. The model supports missing values directly. [Federal holiday rules, 5 U.S.C. § 6103](https://www.law.cornell.edu/uscode/text/5/6103)
+
+Four histogram gradient-boosting configurations compete on pooled MAE across expanding-window folds for June, July and August. Each fit uses labels available at its cutoff. Only validation labels available by September 1 contribute to tuning. The winner is refitted with the labels available before September, then held fixed for the September forecast evaluation. Both models are compared on the same station-hours, with breakdowns by station and commute period. [Gradient boosting results](reports/boosted.md)
