@@ -6,7 +6,7 @@ The prediction target is the number of observed trips with a given start station
 
 ## Reproduce
 
-Use Python 3.12 and allow approximately 8 GB of free disk space for the archives, one unpacked CSV at a time, dependencies and scratch files.
+Use Python 3.12 and allow approximately 8 GB of free disk space for the baseline and boosted benchmarks, or 9 GB for the October interval study. This includes the archives, one unpacked CSV at a time, dependencies and scratch files.
 
 ```sh
 python3.12 -m venv .venv
@@ -27,20 +27,28 @@ To rebuild the baseline and train, tune and evaluate the gradient-boosted model 
 python pipeline.py boosted
 ```
 
-To download and verify the archives separately, run `python pipeline.py download`. The default cache is the sibling directory `../bike-data`, outside this Git checkout. All commands accept `--raw-dir PATH`. The initial download is about 6.4 GB. To regenerate into a separate location, pass `--report-dir PATH` and, optionally, `--build-dir PATH`.
+To calibrate prediction intervals on September and evaluate them on the October holdout:
 
+```sh
+python pipeline.py intervals
+```
+
+To download and verify the April–October source archives separately, run `python pipeline.py download`. The default cache is the sibling directory `../bike-data`, outside this Git checkout. All commands accept `--raw-dir PATH`. The initial download is about 6.4 GB. The interval command adds the November archive, bringing its total to about 7.1 GB. To regenerate into a separate location, pass `--report-dir PATH` and, optionally, `--build-dir PATH`.
+
+- [October prediction interval results and plot](reports/october_intervals.md)
 - [Gradient boosting versus the weekly lag](reports/boosted.md)
 - [Baseline results and coverage checks](reports/baseline.md)
 - `build/hourly_departures.parquet` contains station-hour targets for covered hours, with local wall time and a time-zone-aware instant.
 - `build/holdout_predictions.parquet` contains September targets, lag values, lag timestamps and errors. A missing lag produces a null forecast and is excluded from MAE.
 - `build/boosted_predictions.parquet` contains both September forecasts, actuals and absolute errors for comparison.
+- `build/october_intervals.parquet` contains October actuals, point forecasts and both prediction intervals.
 - `build/coverage.json` contains archive metadata, row counts, timestamp bounds and any hours excluded from the station panel.
 
 ## Source and coverage
 
 This project uses Citi Bike's NYC ZIPs. The source manifest records the filename, exact size, CSV part count and SHA-256 for every verified archive. Each archive can be downloaded at `https://s3.amazonaws.com/tripdata/<file>`. The pipeline checks the archive, member sequence and CRC, exact CSV header, timestamp validity and uniqueness of all retained ride IDs. [Official trip histories](https://citibikenyc-marketing.lyft.net/system-data) · [Trip archive index](https://s3.amazonaws.com/tripdata/index.html) · [Source manifest](sources.json)
 
-The archives group rides by **end** month, as verified by checking every end timestamp against its archive month. Counts, station selection and evaluation use the **start** timestamp. The October archive contributes September departures whose trips ended in October. March starts in the April archive and October starts in the October archive fall outside the analysis window. The requested start dates are unchanged.
+The archives group rides by **end** month, as verified by checking every end timestamp against its archive month. Counts, station selection and evaluation use the **start** timestamp. The October archive contributes September departures whose trips ended in October. March starts in the April archive and October starts in the October archive fall outside the analysis window. The baseline and boosted benchmarks still cover April–September starts. The interval study extends the panel through October and uses the November archive to recover October starts whose trips ended in November.
 
 CSV timestamps are interpreted as New York wall time. DuckDB groups departures into local clock hours and converts each hour boundary to its `America/New_York` instant. The analysis window has no daylight-saving transitions. An hour is eligible when all 12 five-minute intervals contain at least one departure with a known start station anywhere in the NYC files. The panel fills missing counts with zero only in eligible hours. The coverage check can detect empty intervals in the export. Station uptime, individual missing records and partial losses within populated intervals remain unverified.
 
@@ -55,3 +63,7 @@ CSV timestamps are interpreted as New York wall time. DuckDB groups departures i
 The model uses station ID, local hour, day of week, federal holiday flags for the forecast day and the matching day a week earlier, and station counts lagged by 1, 2, 3, 4, 24, 48, 168 and 336 hours. A lag stays missing until its source hour and all its recorded rides have ended. The model supports missing values directly. [Federal holiday rules, 5 U.S.C. § 6103](https://www.law.cornell.edu/uscode/text/5/6103)
 
 Four histogram gradient-boosting configurations compete on pooled MAE across expanding-window folds for June, July and August. Each fit uses labels available at its cutoff. Only validation labels available by September 1 contribute to tuning. The winner is refitted with the labels available before September, then held fixed for the September forecast evaluation. Both models are compared on the same station-hours, with breakdowns by station and commute period. [Gradient boosting results](reports/boosted.md)
+
+## October prediction intervals
+
+The October study freezes the earlier winning point model and calibrates two 90% split conformal ranges on September labels available by October 1. One range uses pooled absolute errors. The other scales the errors by the square root of the forecast, floored at a scale of one, to allow wider ranges when demand is high. October is a separate test of interval coverage, width and interval score at the same ten stations. [Interval comparison](reports/october_intervals.md)

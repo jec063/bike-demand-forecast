@@ -7,6 +7,7 @@ import json
 import re
 import shutil
 import tempfile
+from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
 from urllib.request import urlopen
@@ -30,8 +31,10 @@ CSV_TYPES = {
 }
 
 
-def archive_manifest():
-    return json.loads((ROOT / "sources.json").read_text(encoding="utf-8"))
+def archive_manifest(end=END_DATE):
+    sources = json.loads((ROOT / "sources.json").read_text(encoding="utf-8"))
+    # Include the archive for the following month to capture late-ending rides.
+    return [source for source in sources if date.fromisoformat(source["month"]) <= end]
 
 
 def check_archive(path, source):
@@ -43,9 +46,9 @@ def check_archive(path, source):
         raise ValueError(f"{path.name}: SHA-256 differs from the verified source")
 
 
-def download_archives(raw_dir):
+def download_archives(raw_dir, end=END_DATE):
     raw_dir.mkdir(parents=True, exist_ok=True)
-    for source in archive_manifest():
+    for source in archive_manifest(end):
         path = raw_dir / source["file"]
         if path.is_file():
             check_archive(path, source)
@@ -80,9 +83,8 @@ def initialize(con):
     """)
 
 
-def ingest_archive(con, path, source, work_dir):
+def ingest_archive(con, path, source, work_dir, end=END_DATE):
     month = date.fromisoformat(source["month"])
-    next_month = date(month.year, month.month + 1, 1)
     con.execute("DELETE FROM archive_rides")
     files = []
     with ZipFile(path) as archive:
@@ -116,19 +118,22 @@ def ingest_archive(con, path, source, work_dir):
                count(*) FILTER (WHERE ride_id IS NULL
                                  OR NOT regexp_full_match(ride_id, '[0-9A-F]{16}')),
                count(*) FILTER (WHERE started_at IS NULL OR ended_at IS NULL
-                                 OR started_at > ended_at),
-               count(*) FILTER (WHERE ended_at < ? OR ended_at >= ?),
+                                 OR (started_at >= $start_date AND started_at < $end_date
+                                     AND started_at > ended_at)),
+               count(*) FILTER (WHERE ended_at < $month::DATE
+                                 OR ended_at >= $month::DATE + INTERVAL '1 month'),
                min(started_at), max(started_at)
         FROM archive_rides
-    """, [month, next_month]).fetchone()
+    """, {"month": month, "start_date": START_DATE, "end_date": end}).fetchone()
     if invalid_ids or invalid_times or wrong_end_month or rows != sum(file["rows"] for file in files):
         raise ValueError(
             f"{path.name}: {rows} rows, {invalid_ids} invalid ride IDs, "
             f"{invalid_times} invalid start/end times, {wrong_end_month} out-of-month end times"
         )
-    # Monthly archives are partitioned by end time. Split by start time after reading them.
+    # Only starts in the study window are modeled. Later starts in the November
+    # archive can span the repeated fall-back hour and have ambiguous wall times.
     con.execute("DELETE FROM archive_rides WHERE started_at < ? OR started_at >= ?",
-                [START_DATE, END_DATE])
+                [START_DATE, end])
     retained, spill_in, missing_station, longest_trip = con.execute("""
         SELECT count(*), count(*) FILTER (WHERE started_at < ?),
                count(*) FILTER (WHERE station_id IS NULL),
@@ -201,9 +206,8 @@ def verify_ride_ids(con):
         raise ValueError(f"{rows - distinct_ids:,} duplicate ride IDs in the target window")
 
 
-def run_baseline(raw_dir, build_dir, report_dir):
-    from report import write_report
-
+@contextmanager
+def hourly_panel(raw_dir, end=END_DATE):
     with tempfile.TemporaryDirectory(prefix="bike-pipeline-", dir=raw_dir) as tmp:
         work_dir = Path(tmp)
         with duckdb.connect(config={"threads": 3, "memory_limit": "4GB"}) as con:
@@ -211,23 +215,40 @@ def run_baseline(raw_dir, build_dir, report_dir):
             con.execute("SET TimeZone = 'UTC'")
             initialize(con)
             audit = []
-            for source in archive_manifest():
+            for source in archive_manifest(end):
                 path = raw_dir / source["file"]
                 print(f"Checking schema and aggregating {path.name}", flush=True)
-                audit.append(ingest_archive(con, path, source, work_dir))
+                audit.append(ingest_archive(con, path, source, work_dir, end=end))
             verify_ride_ids(con)
-            build_panel(con)
-            save_outputs(con, audit, build_dir)
-            write_report(con, audit, report_dir)
+            con.execute("DROP TABLE retained_ride_ids; DROP TABLE archive_rides")
+            build_panel(con, end=end)
+            con.execute("DROP TABLE departures_by_name; DROP TABLE system_bins")
+            yield con, audit
+
+
+def run_baseline(raw_dir, build_dir, report_dir):
+    from report import write_report
+
+    with hourly_panel(raw_dir) as (con, audit):
+        save_outputs(con, audit, build_dir)
+        write_report(con, audit, report_dir)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("download", "baseline", "boosted"))
+    parser.add_argument("command", choices=("download", "baseline", "boosted", "intervals"))
     parser.add_argument("--raw-dir", type=Path, default=ROOT.parent / "bike-data")
     parser.add_argument("--build-dir", type=Path, default=ROOT / "build")
     parser.add_argument("--report-dir", type=Path, default=ROOT / "reports")
     args = parser.parse_args()
+    if args.command == "intervals":
+        from intervals import OCTOBER_END, run_intervals
+
+        download_archives(args.raw_dir, end=OCTOBER_END)
+        with hourly_panel(args.raw_dir, end=OCTOBER_END) as (con, audit):
+            run_intervals(con, audit, args.build_dir, args.report_dir)
+        return
+
     download_archives(args.raw_dir)
     if args.command in ("baseline", "boosted"):
         run_baseline(args.raw_dir, args.build_dir, args.report_dir)
