@@ -1,0 +1,51 @@
+[
+  {
+    "month": "2025-04-01",
+    "file": "202504-citibike-tripdata.zip",
+    "bytes": 727249076,
+    "parts": 4,
+    "sha256": "5bda09477bb675e5a481a6f68acd367c2cae48e745a97011ca8a22c0073cece4"
+  },
+  {
+    "month": "2025-05-01",
+    "file": "202505-citibike-tripdata.zip",
+    "bytes": 844446636,
+    "parts": 5,
+    "sha256": "0f5edc46361c4581c614a19cb697271b6f04143f6648b56da8fc18f7310ab103"
+  },
+  {
+    "month": "2025-06-01",
+    "file": "202506-citibike-tripdata.zip",
+    "bytes": 929043436,
+    "parts": 5,
+    "sha256": "fdc15ebc98ddef6ffa6825a71616e2f704def8376590881f91b0109cd2d81f9b"
+  },
+  {
+    "month": "2025-07-01",
+    "file": "202507-citibike-tripdata.zip",
+    "bytes": 973875638,
+    "parts": 5,
+    "sha256": "5c336f33986e229203308f1e177f42d46bce3c6a3a85aac7d412cd7109b3253b"
+  },
+  {
+    "month": "2025-08-01",
+    "file": "202508-citibike-tripdata.zip",
+    "bytes": 1000258641,
+    "parts": 6,
+    "sha256": "c15c6f1a3c3084fa03c012a20f88474907cca74119c31e58eb877b753dbc19b1"
+  },
+  {
+    "month": "2025-09-01",
+    "file": "202509-citibike-tripdata.zip",
+    "bytes": 1032411368,
+    "parts": 6,
+    "sha256": "b1721f1f9306daf2ca5aa358efe64c70da7c58cda82ae595692bb2d7cf2d5e46"
+  },
+  {
+    "month": "2025-10-01",
+    "file": "202510-citibike-tripdata.zip",
+    "bytes": 924115389,
+    "parts": 5,
+    "sha256": "6a8ea3a973ed92caa6129795ff5e0cc758aa9d42c81af579b8f1ebf9f555a6be"
+  }
+]
