@@ -1,4 +1,4 @@
-"""Download the official NYC archives and build the weekly-lag benchmark."""
+"""Download the official NYC archives and evaluate hourly departure forecasts."""
 
 import argparse
 import csv
@@ -223,14 +223,18 @@ def run_baseline(raw_dir, build_dir, report_dir):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("download", "baseline"))
+    parser.add_argument("command", choices=("download", "baseline", "boosted"))
     parser.add_argument("--raw-dir", type=Path, default=ROOT.parent / "bike-data")
     parser.add_argument("--build-dir", type=Path, default=ROOT / "build")
     parser.add_argument("--report-dir", type=Path, default=ROOT / "reports")
     args = parser.parse_args()
     download_archives(args.raw_dir)
-    if args.command == "baseline":
+    if args.command in ("baseline", "boosted"):
         run_baseline(args.raw_dir, args.build_dir, args.report_dir)
+    if args.command == "boosted":
+        from boosted import run_boosted
+
+        run_boosted(args.build_dir, args.report_dir)
 
 
 if __name__ == "__main__":
