@@ -84,7 +84,7 @@ def initialize(con):
     """)
 
 
-def ingest_archive(con, path, source, work_dir, end=END_DATE):
+def ingest_archive(con, path, source, work_dir, end=END_DATE, excluded_start_date=None):
     month = date.fromisoformat(source["month"])
     con.execute("DELETE FROM archive_rides")
     files = []
@@ -120,21 +120,24 @@ def ingest_archive(con, path, source, work_dir, end=END_DATE):
                                  OR NOT regexp_full_match(ride_id, '[0-9A-F]{16}')),
                count(*) FILTER (WHERE started_at IS NULL OR ended_at IS NULL
                                  OR (started_at >= $start_date AND started_at < $end_date
+                                     AND started_at::DATE IS DISTINCT FROM $excluded_start_date::DATE
                                      AND started_at > ended_at)),
                count(*) FILTER (WHERE ended_at < $month::DATE
                                  OR ended_at >= $month::DATE + INTERVAL '1 month'),
                min(started_at), max(started_at)
         FROM archive_rides
-    """, {"month": month, "start_date": START_DATE, "end_date": end}).fetchone()
+    """, {"month": month, "start_date": START_DATE, "end_date": end,
+          "excluded_start_date": excluded_start_date}).fetchone()
     if invalid_ids or invalid_times or wrong_end_month or rows != sum(file["rows"] for file in files):
         raise ValueError(
             f"{path.name}: {rows} rows, {invalid_ids} invalid ride IDs, "
             f"{invalid_times} invalid start/end times, {wrong_end_month} out-of-month end times"
         )
-    # Only starts in the study window are modeled. Later starts in the November
-    # archive can span the repeated fall-back hour and have ambiguous wall times.
-    con.execute("DELETE FROM archive_rides WHERE started_at < ? OR started_at >= ?",
-                [START_DATE, end])
+    # A clock-change day can be omitted when archive wall times have no UTC offset.
+    con.execute("""
+        DELETE FROM archive_rides
+        WHERE started_at < ? OR started_at >= ? OR started_at::DATE = ?::DATE
+    """, [START_DATE, end, excluded_start_date])
     retained, spill_in, missing_station, longest_trip = con.execute("""
         SELECT count(*), count(*) FILTER (WHERE started_at < ?),
                count(*) FILTER (WHERE station_id IS NULL),
@@ -208,7 +211,7 @@ def verify_ride_ids(con):
 
 
 @contextmanager
-def hourly_panel(raw_dir, end=END_DATE):
+def hourly_panel(raw_dir, end=END_DATE, excluded_start_date=None):
     scratch_dir = os.environ.get("TMPDIR") or raw_dir
     with tempfile.TemporaryDirectory(prefix="bike-pipeline-", dir=scratch_dir) as tmp:
         work_dir = Path(tmp)
@@ -220,7 +223,9 @@ def hourly_panel(raw_dir, end=END_DATE):
             for source in archive_manifest(end):
                 path = raw_dir / source["file"]
                 print(f"Checking schema and aggregating {path.name}", flush=True)
-                audit.append(ingest_archive(con, path, source, work_dir, end=end))
+                audit.append(ingest_archive(
+                    con, path, source, work_dir, end=end, excluded_start_date=excluded_start_date
+                ))
             verify_ride_ids(con)
             con.execute("DROP TABLE retained_ride_ids; DROP TABLE archive_rides")
             build_panel(con, end=end)
@@ -239,12 +244,22 @@ def run_baseline(raw_dir, build_dir, report_dir):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "command", choices=("download", "baseline", "boosted", "intervals", "latency", "delay-training")
+        "command", choices=("download", "baseline", "boosted", "intervals", "latency", "delay-training",
+                   "december-holdout")
     )
     parser.add_argument("--raw-dir", type=Path, default=ROOT.parent / "bike-data")
     parser.add_argument("--build-dir", type=Path, default=ROOT / "build")
     parser.add_argument("--report-dir", type=Path, default=ROOT / "reports")
     args = parser.parse_args()
+    if args.command == "december-holdout":
+        from december_holdout import DECEMBER_END, FALL_BACK_DATE, run_december_holdout
+
+        download_archives(args.raw_dir, end=DECEMBER_END)
+        with hourly_panel(args.raw_dir, end=DECEMBER_END,
+                          excluded_start_date=FALL_BACK_DATE) as (con, audit):
+            run_december_holdout(con, audit, args.build_dir, args.report_dir)
+        return
+
     if args.command in ("intervals", "latency", "delay-training"):
         from intervals import OCTOBER_END
 

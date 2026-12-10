@@ -54,5 +54,19 @@
     "bytes": 667113932,
     "parts": 4,
     "sha256": "279fc68f6ebc06dec938c7574f843707b2e86c590b3126050672938ad0a8345f"
+  },
+  {
+    "month": "2025-12-01",
+    "file": "202512-citibike-tripdata.zip",
+    "bytes": 407790791,
+    "parts": 3,
+    "sha256": "504448a1cd0b8a4630da880a861bc73bbd4d88fad59a66f18ec23a84e5747f45"
+  },
+  {
+    "month": "2026-01-01",
+    "file": "202601-citibike-tripdata.zip",
+    "bytes": 353829139,
+    "parts": 2,
+    "sha256": "8d579be9515f797739f0ff907576da44f25413bc677e1286a876696a71ae9755"
   }
 ]
