@@ -61,6 +61,24 @@ To download and verify the April–October source archives separately, run `pyth
 - `build/october_intervals.parquet` contains October actuals, point forecasts and both prediction intervals.
 - `build/coverage.json` contains archive metadata, row counts, timestamp bounds and any hours excluded from the station panel.
 
+## Regression checks
+
+With the model dependencies installed, the Python suite tests the pipeline and recomputes the published October dashboard metrics from the bundled snapshot. These checks run without the trip archive cache.
+
+```sh
+python -m unittest discover -s tests -v
+```
+
+The browser suite starts its own local server and exercises the dashboard in Chromium, including station and date selection, interval toggles, source gaps, and mobile layout.
+
+```sh
+python -m pip install -r requirements-browser.txt
+python -m playwright install chromium
+python -m unittest discover -s tests/browser -v
+```
+
+To use an existing system Chromium, set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to its executable path before running the browser suite.
+
 ## Source and coverage
 
 This project uses Citi Bike's NYC ZIPs. The source manifest records the filename, exact size, CSV part count and SHA-256 for every verified archive. Each archive can be downloaded at `https://s3.amazonaws.com/tripdata/<file>`. The pipeline checks the archive, member sequence and CRC, exact CSV header, timestamp validity and uniqueness of all retained ride IDs. [Official trip histories](https://citibikenyc-marketing.lyft.net/system-data) · [Trip archive index](https://s3.amazonaws.com/tripdata/index.html) · [Source manifest](sources.json)
