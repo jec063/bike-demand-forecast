@@ -23,7 +23,7 @@ python dashboard/build_data.py
 
 ## Reproduce
 
-Use Python 3.12 and allow approximately 8 GB of free disk space for the baseline and boosted benchmarks, or 9 GB for the October interval and feed-delay studies. This includes the archives, one unpacked CSV at a time, dependencies and scratch files.
+Use Python 3.12 and allow approximately 8 GB of free disk space for the baseline and boosted benchmarks, 9 GB for the October studies, or 10 GB for the December holdout. This includes the archives, one unpacked CSV at a time, dependencies and scratch files.
 
 ```sh
 python3.12 -m venv .venv
@@ -62,8 +62,15 @@ The delay-training command compares a booster trained on simulated delays with t
 python pipeline.py delay-training
 ```
 
-To download and verify the April–October source archives separately, run `python pipeline.py download`. The default cache is the sibling directory `../bike-data`, outside this Git checkout. All commands accept `--raw-dir PATH`. The initial download is about 6.4 GB. The October commands add the November archive, bringing the total to about 7.1 GB. To regenerate into a separate location, pass `--report-dir PATH` and, optionally, `--build-dir PATH`. Set `TMPDIR` to an existing scratch directory to place temporary CSVs and DuckDB spill files on a separate volume.
+The December holdout tests the fixed delay-training claim on the next evaluation window.
 
+```sh
+python pipeline.py december-holdout
+```
+
+To download and verify the April–October source archives separately, run `python pipeline.py download`. The default cache is the sibling directory `../bike-data`, outside this Git checkout. All commands accept `--raw-dir PATH`. The initial download is about 6.4 GB. The October commands add the November archive, bringing the total to about 7.1 GB. The December command adds December and January archives, bringing the total to about 7.8 GB. To regenerate into a separate location, pass `--report-dir PATH` and, optionally, `--build-dir PATH`. Set `TMPDIR` to an existing scratch directory to place temporary CSVs and DuckDB spill files on a separate volume.
+
+- [December holdout and claim decision](reports/december_holdout.md)
 - [October delay-trained model comparison and plot](reports/october_delay_training.md)
 - [October feed-delay results and plot](reports/october_latency.md)
 - [October prediction interval results and plot](reports/october_intervals.md)
@@ -75,6 +82,7 @@ To download and verify the April–October source archives separately, run `pyth
 - `build/october_intervals.parquet` contains October actuals, point forecasts and both prediction intervals.
 - `build/october_latency.parquet` contains October point forecasts and lag availability by delay scenario. A null delay identifies the calendar-only model.
 - `build/october_delay_training.parquet` contains matched October predictions from the original, delay-trained, and calendar-only models.
+- `build/december_holdout.parquet` contains the matched December forecasts at each delay.
 - `build/coverage.json` contains archive metadata, row counts, timestamp bounds and any hours excluded from the station panel.
 
 ## Regression checks
@@ -103,7 +111,7 @@ This project uses Citi Bike's NYC ZIPs. The source manifest records the filename
 
 The archives group rides by **end** month, as verified by checking every end timestamp against its archive month. Counts, station selection and evaluation use the **start** timestamp. The October archive contributes September departures whose trips ended in October. March starts in the April archive and October starts in the October archive fall outside the analysis window. The baseline and boosted benchmarks still cover April–September starts. The interval study extends the panel through October and uses the November archive to recover October starts whose trips ended in November.
 
-CSV timestamps are interpreted as New York wall time. DuckDB groups departures into local clock hours and converts each hour boundary to its `America/New_York` instant. The analysis window has no daylight-saving transitions. An hour is eligible when all 12 five-minute intervals contain at least one departure with a known start station anywhere in the NYC files. The panel fills missing counts with zero only in eligible hours. The coverage check can detect empty intervals in the export. Station uptime, individual missing records and partial losses within populated intervals remain unverified.
+CSV timestamps are interpreted as New York wall time. DuckDB groups departures into local clock hours and converts each hour boundary to its `America/New_York` instant. The original benchmark ends before the fall clock change. The December study omits November 2, which falls outside the history used by December lags. An hour is eligible when all 12 five-minute intervals contain at least one departure with a known start station anywhere in the NYC files. The panel fills missing counts with zero only in eligible hours. The coverage check can detect empty intervals in the export. Station uptime, individual missing records and partial losses within populated intervals remain unverified.
 
 ## Station selection and evaluation
 
@@ -128,3 +136,7 @@ The October sensitivity analysis adds 0, 1, 2, 3, or 6 hours to each historical 
 ## Training with delayed counts
 
 This experiment replays the April–August training inputs at each of the five existing delay settings while preserving the same eligible labels. A single boosted model learns from the combined input rows. It uses the same feature columns and tree settings as the original booster. The October comparison uses the same station-hours and scenarios as the earlier latency study. [Model comparison](reports/october_delay_training.md)
+
+## December holdout
+
+The prespecified claim requires a lower overall MAE than the original booster at 2h, 3h and 6h of added delay and an on-time MAE increase below 5%. The claim is evaluated on December 2025 with the ten original stations, April–August training labels and October model settings. [December results](reports/december_holdout.md)

@@ -8,15 +8,13 @@ from latency import DELAY_HOURS
 from pipeline import HOLDOUT_START
 
 
-def run_delay_training(con, build_dir, report_dir):
-    from delay_training_report import write_delay_training_report
-
+def evaluate_delays(con, start, end):
     training = []
     holdout = []
     for delay in DELAY_HOURS:
         build_features(con, delay_hours=delay)
         train_ids, x_train, y_train = training_rows(con, HOLDOUT_START)
-        test_ids, x_test, y_test = evaluation_rows(con, OCTOBER_START, OCTOBER_END)
+        test_ids, x_test, y_test = evaluation_rows(con, start, end)
         if delay == 0:
             original_train_ids, train_targets = train_ids, y_train
             original_test_ids, test_targets = test_ids, y_test
@@ -31,7 +29,7 @@ def run_delay_training(con, build_dir, report_dir):
         holdout.append((delay, x_test))
 
     if not len(train_targets) or not len(test_targets):
-        raise ValueError("Expected eligible training and October scoring rows")
+        raise ValueError("Expected eligible training and holdout scoring rows")
 
     calendar_count = len(CALENDAR_FEATURES)
     frozen = fit_model(training[0], train_targets, POINT_MODEL_SETTINGS)
@@ -65,7 +63,7 @@ def run_delay_training(con, build_dir, report_dir):
             SELECT unnest(?::BIGINT[]), ?::INTEGER,
                    unnest(?::DOUBLE[]), unnest(?::DOUBLE[]), unnest(?::DOUBLE[])
         """, [original_test_ids.tolist(), delay, *(forecast.tolist() for forecast in forecasts)])
-        print(f"Compared three models on {len(features):,} October rows at +{delay}h",
+        print(f"Compared three models on {len(features):,} holdout rows at +{delay}h",
               flush=True)
 
     con.execute("""
@@ -81,10 +79,16 @@ def run_delay_training(con, build_dir, report_dir):
         FROM delay_training_predictions
     """).fetchone()
     if not count == unique == len(original_test_ids) * len(holdout):
-        raise ValueError("Each delay must score one forecast per covered October station-hour")
+        raise ValueError("Each delay must score one forecast per covered holdout station-hour")
 
-    write_delay_training_report(con, len(train_targets), len(augmented_targets),
-                                len(test_targets), report_dir)
+    return len(train_targets), len(augmented_targets), len(test_targets)
+
+
+def run_delay_training(con, build_dir, report_dir):
+    from delay_training_report import write_delay_training_report
+
+    sizes = evaluate_delays(con, OCTOBER_START, OCTOBER_END)
+    write_delay_training_report(con, *sizes, report_dir)
     build_dir.mkdir(parents=True, exist_ok=True)
     con.table("delay_training_predictions").order("delay_hours, hour_local, station_id").write_parquet(
         str(build_dir / "october_delay_training.parquet")

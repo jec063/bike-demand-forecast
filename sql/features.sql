@@ -19,7 +19,7 @@ WITH lags AS (
     GROUP BY target.station_id, target.hour_local
 ), holidays(holiday_date) AS (
     VALUES (DATE '2025-05-26'), (DATE '2025-06-19'), (DATE '2025-07-04'), (DATE '2025-09-01'),
-           (DATE '2025-10-13')
+           (DATE '2025-10-13'), (DATE '2025-11-11'), (DATE '2025-11-27'), (DATE '2025-12-25')
 )
 SELECT row_number() OVER (ORDER BY target.hour_local, target.station_id) AS row_id,
        target.station_id, target.hour_local, target.count_available_at,
