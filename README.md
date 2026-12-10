@@ -63,6 +63,8 @@ To download and verify the April–October source archives separately, run `pyth
 
 ## Regression checks
 
+GitHub Actions runs both suites on pull requests and pushes to `main`. [Verification workflow](.github/workflows/verify.yml)
+
 With the model dependencies installed, the Python suite tests the pipeline and recomputes the published October dashboard metrics from the bundled snapshot. These checks run without the trip archive cache.
 
 ```sh
