@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Citi Bike demand forecast</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./dashboard.js" type="module"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="shell masthead-inner">
+      <a class="brand" href="./" aria-label="Citi Bike demand forecast home">
+        <span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span>Bike demand forecast</span>
+      </a>
+      <a class="source-link" href="https://github.com/jec063/bike-demand-forecast">GitHub</a>
+    </div>
+  </header>
+
+  <main class="shell">
+    <div class="page-intro">
+      <div>
+        <p class="eyebrow">October 2025 holdout</p>
+        <h1>Citi Bike demand forecast</h1>
+        <p class="subtitle">Explore hourly departures and forecast ranges across 10 New York City stations.</p>
+      </div>
+      <a class="report-link" href="https://github.com/jec063/bike-demand-forecast/blob/main/reports/october_intervals.md">
+        Read the results report
+      </a>
+    </div>
+
+    <p id="load-status" role="status">Loading the October forecast data…</p>
+    <div id="dashboard" hidden>
+      <section class="summary" aria-label="October results">
+        <article><p>Boosted MAE (trips)</p><strong id="boosted-mae"></strong><small id="matched-scope"></small></article>
+        <article><p>Weekly-lag MAE (trips)</p><strong id="weekly-mae"></strong><small>Same comparison hours</small></article>
+        <article><p id="overall-coverage-label"></p><strong id="overall-coverage"></strong><small id="overall-width"></small></article>
+        <article><p>Scored station-hours</p><strong id="scored-count"></strong><small id="excluded-count"></small></article>
+      </section>
+
+      <section class="panel replay" aria-labelledby="replay-title">
+        <div class="panel-header">
+          <div>
+            <h2 id="replay-title">Station replay</h2>
+            <p class="muted">Hourly departures · New York time</p>
+          </div>
+          <label class="toggle"><input id="weekly-toggle" type="checkbox"> Show weekly lag</label>
+        </div>
+
+        <div class="filters">
+          <label>Station <select id="station"></select></label>
+          <div class="date-field">
+            <label for="day">Date</label>
+            <div class="day-controls">
+              <button id="previous-day" type="button" aria-label="Previous day">‹</button>
+              <input id="day" type="date" required>
+              <button id="next-day" type="button" aria-label="Next day">›</button>
+            </div>
+          </div>
+          <label>Interval method
+            <select id="method">
+              <option value="scaled">Demand-scaled</option>
+              <option value="pooled">Pooled</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="replay-layout">
+          <div class="chart-area">
+            <div class="chart-heading">
+              <h3 id="chart-day"></h3>
+              <ul class="legend" aria-label="Chart series">
+                <li><i class="legend-mark actual"></i>Actual</li>
+                <li><i class="legend-mark forecast"></i>Boosted</li>
+                <li id="weekly-legend" hidden><i class="legend-mark weekly"></i>Weekly lag</li>
+                <li><i class="legend-mark interval"></i><span id="interval-legend"></span></li>
+                <li id="gap-legend" hidden><i class="legend-mark gap"></i>Source gap</li>
+              </ul>
+            </div>
+            <canvas id="chart" tabindex="0" role="img" aria-label="Hourly departure chart"
+              aria-describedby="chart-instructions"></canvas>
+            <p id="chart-instructions" class="sr-only">Focus the chart and use the left or right arrow keys to inspect an hour. The hourly data table gives the same values.</p>
+          </div>
+
+          <aside class="hour-card" aria-label="Selected hour">
+            <div class="hour-card-label">Selected hour</div>
+            <div id="hour-reading" aria-live="polite" aria-atomic="true">
+              <h3 id="hour-title"></h3>
+              <div id="hour-values">
+                <dl>
+                  <div><dt>Actual</dt><dd id="hour-actual"></dd></div>
+                  <div><dt>Boosted</dt><dd id="hour-forecast"></dd></div>
+                  <div id="hour-weekly-row" hidden><dt>Weekly lag</dt><dd id="hour-weekly"></dd></div>
+                  <div><dt>Forecast range</dt><dd id="hour-range"></dd></div>
+                </dl>
+                <p id="hour-verdict"></p>
+              </div>
+              <p id="hour-gap" hidden>Source coverage check failed. This hour is excluded from scoring.</p>
+            </div>
+            <div class="hour-hint">Select an hour on the chart.</div>
+          </aside>
+        </div>
+
+        <div class="day-stats" aria-label="Selected day results">
+          <div><span>Actual departures</span><strong id="day-actual"></strong></div>
+          <div><span>Boosted MAE</span><strong id="day-mae"></strong></div>
+          <div><span>Interval coverage</span><strong id="day-coverage"></strong></div>
+          <div><span>Scored hours</span><strong id="day-scored"></strong></div>
+        </div>
+
+        <details class="hourly">
+          <summary>Hourly data</summary>
+          <div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable hourly departure data">
+            <table>
+              <caption id="table-caption" class="sr-only"></caption>
+              <thead><tr><th scope="col">Hour</th><th scope="col">Actual</th><th scope="col">Boosted</th>
+                <th scope="col">Weekly lag</th><th scope="col">Forecast range</th><th scope="col">Coverage</th></tr></thead>
+              <tbody id="hourly-rows"></tbody>
+            </table>
+          </div>
+        </details>
+      </section>
+
+      <section class="panel coverage-panel" aria-labelledby="coverage-title">
+        <div class="panel-header">
+          <div>
+            <h2 id="coverage-title">Coverage by time of day</h2>
+            <p class="muted" id="coverage-subtitle"></p>
+          </div>
+          <span class="target-label" id="coverage-target"></span>
+        </div>
+        <div class="coverage-head" aria-hidden="true"><span>Time of day</span><span>Observed coverage</span><span>Mean width</span></div>
+        <div id="coverage-rows"></div>
+      </section>
+    </div>
+  </main>
+  <footer class="shell footer">
+    <p>Historical evaluation using <a href="https://citibikenyc-marketing.lyft.net/system-data">official Citi Bike trip histories</a>.</p>
+    <p>April–August training · September calibration · October testing</p>
+  </footer>
+</body>
+</html>
