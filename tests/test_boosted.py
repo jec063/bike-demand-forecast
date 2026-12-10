@@ -4,8 +4,7 @@ import unittest
 import duckdb
 import numpy as np
 
-from boosted import FEATURES, evaluation_rows, training_rows
-from pipeline import run_sql
+from boosted import FEATURES, build_features, evaluation_rows, training_rows
 
 
 class ForecastFeaturesTest(unittest.TestCase):
@@ -30,7 +29,7 @@ class ForecastFeaturesTest(unittest.TestCase):
                 ('A', '2025-09-01 10:00', '2025-09-01 11:15', 99)
             ) AS rides(station_id, hour_local, available, departures)
         """)
-        run_sql(self.con, "features.sql")
+        build_features(self.con)
 
     def test_lags_use_only_same_station_covered_counts_available_at_issuance(self):
         _, x, y = evaluation_rows(self.con, datetime(2025, 9, 1, 9), datetime(2025, 9, 1, 10))
@@ -43,6 +42,23 @@ class ForecastFeaturesTest(unittest.TestCase):
         self.assertEqual(row["lag_168h"], 7)
         self.assertEqual(row["is_holiday"], 1)
         self.assertEqual(row["prior_week_holiday"], 0)
+
+    def test_delay_withholds_counts_until_the_adjusted_cutoff(self):
+        start = datetime(2025, 9, 1, 9)
+        end = datetime(2025, 9, 1, 11)
+        expected_ids, original, expected_y = evaluation_rows(self.con, start, end)
+        build_features(self.con, delay_hours=1)
+        row_ids, delayed, actual = evaluation_rows(self.con, start, end)
+        np.testing.assert_array_equal(row_ids, expected_ids)
+        np.testing.assert_array_equal(actual, expected_y)
+
+        lag_1h = FEATURES.index("lag_1h")
+        lag_2h = FEATURES.index("lag_2h")
+        lag_3h = FEATURES.index("lag_3h")
+        self.assertEqual(original[0, lag_1h], 0)
+        self.assertTrue(np.isnan(delayed[0, lag_1h]))
+        self.assertEqual(delayed[1, lag_2h], 0)
+        self.assertTrue(np.isnan(delayed[1, lag_3h]))
 
     def test_training_labels_are_available_before_the_frozen_fit(self):
         _, _, y = training_rows(self.con, date(2025, 9, 1))

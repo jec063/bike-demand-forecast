@@ -23,7 +23,7 @@ python dashboard/build_data.py
 
 ## Reproduce
 
-Use Python 3.12 and allow approximately 8 GB of free disk space for the baseline and boosted benchmarks, or 9 GB for the October interval study. This includes the archives, one unpacked CSV at a time, dependencies and scratch files.
+Use Python 3.12 and allow approximately 8 GB of free disk space for the baseline and boosted benchmarks, or 9 GB for the October interval and feed-delay studies. This includes the archives, one unpacked CSV at a time, dependencies and scratch files.
 
 ```sh
 python3.12 -m venv .venv
@@ -50,8 +50,15 @@ To calibrate prediction intervals on September and evaluate them on the October 
 python pipeline.py intervals
 ```
 
-To download and verify the April–October source archives separately, run `python pipeline.py download`. The default cache is the sibling directory `../bike-data`, outside this Git checkout. All commands accept `--raw-dir PATH`. The initial download is about 6.4 GB. The interval command adds the November archive, bringing its total to about 7.1 GB. To regenerate into a separate location, pass `--report-dir PATH` and, optionally, `--build-dir PATH`.
+To replay October with simulated trip-feed delays and a calendar-only comparison:
 
+```sh
+python pipeline.py latency
+```
+
+To download and verify the April–October source archives separately, run `python pipeline.py download`. The default cache is the sibling directory `../bike-data`, outside this Git checkout. All commands accept `--raw-dir PATH`. The initial download is about 6.4 GB. The interval and latency commands add the November archive, bringing the total to about 7.1 GB. To regenerate into a separate location, pass `--report-dir PATH` and, optionally, `--build-dir PATH`. Set `TMPDIR` to an existing scratch directory to place temporary CSVs and DuckDB spill files on a separate volume.
+
+- [October feed-delay results and plot](reports/october_latency.md)
 - [October prediction interval results and plot](reports/october_intervals.md)
 - [Gradient boosting versus the weekly lag](reports/boosted.md)
 - [Baseline results and coverage checks](reports/baseline.md)
@@ -59,6 +66,7 @@ To download and verify the April–October source archives separately, run `pyth
 - `build/holdout_predictions.parquet` contains September targets, lag values, lag timestamps and errors. A missing lag produces a null forecast and is excluded from MAE.
 - `build/boosted_predictions.parquet` contains both September forecasts, actuals and absolute errors for comparison.
 - `build/october_intervals.parquet` contains October actuals, point forecasts and both prediction intervals.
+- `build/october_latency.parquet` contains October point forecasts and lag availability by delay scenario. A null delay identifies the calendar-only model.
 - `build/coverage.json` contains archive metadata, row counts, timestamp bounds and any hours excluded from the station panel.
 
 ## Regression checks
@@ -104,3 +112,7 @@ Four histogram gradient-boosting configurations compete on pooled MAE across exp
 ## October prediction intervals
 
 The October study freezes the earlier winning point model and calibrates two 90% split conformal ranges on September labels available by October 1. One range uses pooled absolute errors. The other scales the errors by the square root of the forecast, floored at a scale of one, to allow wider ranges when demand is high. October is a separate test of interval coverage, width and interval score at the same ten stations. [Interval comparison](reports/october_intervals.md)
+
+## Trip-feed latency
+
+The October sensitivity analysis adds 0, 1, 2, 3, or 6 hours to each historical count's archive-based availability timestamp before building lag features. One frozen boosted model scores the same October station-hours at each delay. A separately trained calendar-only model gives a reference for forecasting without trip counts. [Delay results](reports/october_latency.md)

@@ -5,8 +5,8 @@ from math import ceil
 
 import numpy as np
 
-from boosted import evaluation_rows, fit_model, training_rows
-from pipeline import END_DATE, HOLDOUT_START, run_sql
+from boosted import build_features, evaluation_rows, fit_model, training_rows
+from pipeline import END_DATE, HOLDOUT_START
 
 OCTOBER_START = END_DATE
 OCTOBER_END = date(2025, 11, 1)
@@ -64,7 +64,7 @@ def save_october_forecasts(con, row_ids, point, pooled, scaled):
 def run_intervals(con, audit, build_dir, report_dir):
     from interval_report import write_interval_report
 
-    run_sql(con, "features.sql")
+    build_features(con)
     _, x_train, y_train = training_rows(con, HOLDOUT_START)
     model = fit_model(x_train, y_train, POINT_MODEL_SETTINGS)
 
