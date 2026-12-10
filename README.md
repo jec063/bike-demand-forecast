@@ -4,6 +4,23 @@
 
 The prediction target is the number of observed trips with a given start station ID and a start time in the hour. The counts reflect the rides in Citi Bike’s published histories and omit rides the publisher filters out. Trips without a start station ID are excluded from station counts.
 
+## October forecast dashboard
+
+Open the historical replay for any of the 10 stations and compare observed departures with the boosted forecast, weekly lag and either 90% interval. The dashboard includes a keyboard-operable chart, an hourly table, and coverage by commute period. The hourly table shows the whole-trip counts inside each forecast range.
+
+From the repository root, serve the bundled October data with Python's standard library:
+
+```sh
+python -m http.server 8000 --directory dashboard
+```
+
+Open `http://localhost:8000` in your browser. To rebuild the bundled data from the raw archives, run the interval pipeline after the setup below, then run the export:
+
+```sh
+python pipeline.py intervals
+python dashboard/build_data.py
+```
+
 ## Reproduce
 
 Use Python 3.12 and allow approximately 8 GB of free disk space for the baseline and boosted benchmarks, or 9 GB for the October interval study. This includes the archives, one unpacked CSV at a time, dependencies and scratch files.
