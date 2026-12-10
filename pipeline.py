@@ -238,12 +238,14 @@ def run_baseline(raw_dir, build_dir, report_dir):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("download", "baseline", "boosted", "intervals", "latency"))
+    parser.add_argument(
+        "command", choices=("download", "baseline", "boosted", "intervals", "latency", "delay-training")
+    )
     parser.add_argument("--raw-dir", type=Path, default=ROOT.parent / "bike-data")
     parser.add_argument("--build-dir", type=Path, default=ROOT / "build")
     parser.add_argument("--report-dir", type=Path, default=ROOT / "reports")
     args = parser.parse_args()
-    if args.command in ("intervals", "latency"):
+    if args.command in ("intervals", "latency", "delay-training"):
         from intervals import OCTOBER_END
 
         download_archives(args.raw_dir, end=OCTOBER_END)
@@ -252,10 +254,14 @@ def main():
                 from intervals import run_intervals
 
                 run_intervals(con, audit, args.build_dir, args.report_dir)
-            else:
+            elif args.command == "latency":
                 from latency import run_latency
 
                 run_latency(con, args.build_dir, args.report_dir)
+            else:
+                from delay_training import run_delay_training
+
+                run_delay_training(con, args.build_dir, args.report_dir)
         return
 
     download_archives(args.raw_dir)
