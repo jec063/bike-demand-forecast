@@ -4,6 +4,18 @@
 
 The prediction target is the number of observed trips with a given start station ID and a start time in the hour. The counts reflect the rides in Citi Bike’s published histories and omit rides the publisher filters out. Trips without a start station ID are excluded from station counts.
 
+## Choosing a forecast model when feeds arrive late
+
+The [feed-delay decision analysis](reports/delay_tradeoff.md) estimates how often counts must arrive late for delay training to reduce average forecast error. For two-hour delays, the break-even share was 18.0% in October and 24.7% in December. The analysis uses paired forecast errors and a weekly block bootstrap to show how much these decisions depend on the dates sampled.
+
+To reproduce from the official trip archives after setup, run the following from the repository root. If both replay prediction files already exist in `build/`, only the last command is needed.
+
+```sh
+python pipeline.py delay-training
+python pipeline.py december-holdout
+python delay_tradeoff.py
+```
+
 ## October forecast dashboard
 
 Open the historical replay for any of the 10 stations and compare observed departures with the boosted forecast, weekly lag and either 90% interval. The dashboard includes a keyboard-operable chart, an hourly table, and coverage by commute period. The hourly table shows the whole-trip counts inside each forecast range.
