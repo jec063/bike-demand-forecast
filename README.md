@@ -56,8 +56,15 @@ To replay October with simulated trip-feed delays and a calendar-only comparison
 python pipeline.py latency
 ```
 
-To download and verify the April–October source archives separately, run `python pipeline.py download`. The default cache is the sibling directory `../bike-data`, outside this Git checkout. All commands accept `--raw-dir PATH`. The initial download is about 6.4 GB. The interval and latency commands add the November archive, bringing the total to about 7.1 GB. To regenerate into a separate location, pass `--report-dir PATH` and, optionally, `--build-dir PATH`. Set `TMPDIR` to an existing scratch directory to place temporary CSVs and DuckDB spill files on a separate volume.
+The delay-training command compares a booster trained on simulated delays with the original models.
 
+```sh
+python pipeline.py delay-training
+```
+
+To download and verify the April–October source archives separately, run `python pipeline.py download`. The default cache is the sibling directory `../bike-data`, outside this Git checkout. All commands accept `--raw-dir PATH`. The initial download is about 6.4 GB. The October commands add the November archive, bringing the total to about 7.1 GB. To regenerate into a separate location, pass `--report-dir PATH` and, optionally, `--build-dir PATH`. Set `TMPDIR` to an existing scratch directory to place temporary CSVs and DuckDB spill files on a separate volume.
+
+- [October delay-trained model comparison and plot](reports/october_delay_training.md)
 - [October feed-delay results and plot](reports/october_latency.md)
 - [October prediction interval results and plot](reports/october_intervals.md)
 - [Gradient boosting versus the weekly lag](reports/boosted.md)
@@ -67,6 +74,7 @@ To download and verify the April–October source archives separately, run `pyth
 - `build/boosted_predictions.parquet` contains both September forecasts, actuals and absolute errors for comparison.
 - `build/october_intervals.parquet` contains October actuals, point forecasts and both prediction intervals.
 - `build/october_latency.parquet` contains October point forecasts and lag availability by delay scenario. A null delay identifies the calendar-only model.
+- `build/october_delay_training.parquet` contains matched October predictions from the original, delay-trained, and calendar-only models.
 - `build/coverage.json` contains archive metadata, row counts, timestamp bounds and any hours excluded from the station panel.
 
 ## Regression checks
@@ -116,3 +124,7 @@ The October study freezes the earlier winning point model and calibrates two 90%
 ## Trip-feed latency
 
 The October sensitivity analysis adds 0, 1, 2, 3, or 6 hours to each historical count's archive-based availability timestamp before building lag features. One frozen boosted model scores the same October station-hours at each delay. A separately trained calendar-only model gives a reference for forecasting without trip counts. [Delay results](reports/october_latency.md)
+
+## Training with delayed counts
+
+This experiment replays the April–August training inputs at each of the five existing delay settings while preserving the same eligible labels. A single boosted model learns from the combined input rows. It uses the same feature columns and tree settings as the original booster. The October comparison uses the same station-hours and scenarios as the earlier latency study. [Model comparison](reports/october_delay_training.md)
