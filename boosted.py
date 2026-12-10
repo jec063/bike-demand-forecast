@@ -9,13 +9,16 @@ from sklearn.ensemble import HistGradientBoostingRegressor
 from pipeline import END_DATE, HOLDOUT_START, run_sql
 
 CATEGORICAL = ("station_code", "hour_of_day", "day_of_week")
-FEATURES = CATEGORICAL + (
-    "is_holiday", "prior_week_holiday", "lag_1h", "lag_2h", "lag_3h",
-    "lag_4h", "lag_24h", "lag_48h", "lag_168h", "lag_336h",
-)
+CALENDAR_FEATURES = CATEGORICAL + ("is_holiday", "prior_week_holiday")
+LAG_FEATURES = ("lag_1h", "lag_2h", "lag_3h", "lag_4h", "lag_24h", "lag_48h", "lag_168h", "lag_336h")
+FEATURES = CALENDAR_FEATURES + LAG_FEATURES
 VALIDATION_BOUNDS = (date(2025, 6, 1), date(2025, 7, 1), date(2025, 8, 1), HOLDOUT_START)
 # (Maximum leaves per tree, number of trees)
 CANDIDATES = ((15, 160), (31, 160), (31, 250), (63, 200))
+
+
+def build_features(con, delay_hours=0):
+    run_sql(con, "features.sql", {"delay_hours": delay_hours})
 
 
 def feature_rows(con, predicate, params):
@@ -46,11 +49,11 @@ def evaluation_rows(con, start, end, available_by=None):
     """, {"start": start, "end": end, "available_by": available_by})
 
 
-def fit_model(x, y, settings):
+def fit_model(x, y, settings, features=FEATURES):
     leaves, trees = settings
     return HistGradientBoostingRegressor(
         loss="absolute_error",
-        categorical_features=[name in CATEGORICAL for name in FEATURES],
+        categorical_features=[name in CATEGORICAL for name in features],
         max_leaf_nodes=leaves,
         max_iter=trees,
         learning_rate=0.08,
@@ -132,7 +135,7 @@ def run_boosted(build_dir, report_dir):
         con.read_parquet(str(build_dir / "holdout_predictions.parquet")).create_view(
             "baseline_holdout"
         )
-        run_sql(con, "features.sql")
+        build_features(con)
         settings, trials, sizes = tune(con)
         _, x_train, y_train = training_rows(con, HOLDOUT_START)
         model = fit_model(x_train, y_train, settings)

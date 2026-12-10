@@ -1,4 +1,4 @@
-CREATE TEMP TABLE model_features AS
+CREATE OR REPLACE TEMP TABLE model_features AS
 WITH lags AS (
     SELECT target.station_id, target.hour_local,
            max(history.departures) FILTER (WHERE lag.hours = 1) AS lag_1h,
@@ -14,7 +14,8 @@ WITH lags AS (
     LEFT JOIN hourly_departures AS history
         ON history.station_id = target.station_id
        AND history.hour_local = target.hour_local - lag.hours * INTERVAL '1 hour'
-       AND history.count_available_at <= target.hour_instant
+       AND history.count_available_at + $delay_hours::INTEGER * INTERVAL '1 hour'
+           <= target.hour_instant
     GROUP BY target.station_id, target.hour_local
 ), holidays(holiday_date) AS (
     VALUES (DATE '2025-05-26'), (DATE '2025-06-19'), (DATE '2025-07-04'), (DATE '2025-09-01'),

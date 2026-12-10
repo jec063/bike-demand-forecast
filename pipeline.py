@@ -4,6 +4,7 @@ import argparse
 import csv
 import hashlib
 import json
+import os
 import re
 import shutil
 import tempfile
@@ -208,7 +209,8 @@ def verify_ride_ids(con):
 
 @contextmanager
 def hourly_panel(raw_dir, end=END_DATE):
-    with tempfile.TemporaryDirectory(prefix="bike-pipeline-", dir=raw_dir) as tmp:
+    scratch_dir = os.environ.get("TMPDIR") or raw_dir
+    with tempfile.TemporaryDirectory(prefix="bike-pipeline-", dir=scratch_dir) as tmp:
         work_dir = Path(tmp)
         with duckdb.connect(config={"threads": 3, "memory_limit": "4GB"}) as con:
             con.execute("SET temp_directory = ?", [str(work_dir)])
@@ -236,17 +238,24 @@ def run_baseline(raw_dir, build_dir, report_dir):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("download", "baseline", "boosted", "intervals"))
+    parser.add_argument("command", choices=("download", "baseline", "boosted", "intervals", "latency"))
     parser.add_argument("--raw-dir", type=Path, default=ROOT.parent / "bike-data")
     parser.add_argument("--build-dir", type=Path, default=ROOT / "build")
     parser.add_argument("--report-dir", type=Path, default=ROOT / "reports")
     args = parser.parse_args()
-    if args.command == "intervals":
-        from intervals import OCTOBER_END, run_intervals
+    if args.command in ("intervals", "latency"):
+        from intervals import OCTOBER_END
 
         download_archives(args.raw_dir, end=OCTOBER_END)
         with hourly_panel(args.raw_dir, end=OCTOBER_END) as (con, audit):
-            run_intervals(con, audit, args.build_dir, args.report_dir)
+            if args.command == "intervals":
+                from intervals import run_intervals
+
+                run_intervals(con, audit, args.build_dir, args.report_dir)
+            else:
+                from latency import run_latency
+
+                run_latency(con, args.build_dir, args.report_dir)
         return
 
     download_archives(args.raw_dir)
