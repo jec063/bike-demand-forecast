@@ -4,6 +4,17 @@
 
 The prediction target is the number of observed trips with a given start station ID and a start time in the hour. The counts reflect the rides in Citi Bike’s published histories and omit rides the publisher filters out. Trips without a start station ID are excluded from station counts.
 
+## Shortlist the busiest stations for an hour
+
+Rank the ten selected stations by expected departures for a historical October hour. Choose how many stations to review with `--budget`. Both commands use the bundled snapshot and Python’s standard library.
+
+```sh
+python station_shortlist.py rank 2025-10-14T08 --budget 3
+python station_shortlist.py report
+```
+
+Across 740 matched hours, the boosted top-three shortlist captured 89.6% of the departures a perfect hindsight shortlist could capture. The weekly lag captured 85.6%. The [station ranking report](reports/station_shortlist.md) compares budgets of one, three and five stations and breaks out weekday commute hours.
+
 ## Choosing a forecast model when feeds arrive late
 
 The [feed-delay decision analysis](reports/delay_tradeoff.md) estimates how often counts must arrive late for delay training to reduce average forecast error. For two-hour delays, the break-even share was 18.0% in October and 24.7% in December. The analysis uses paired forecast errors and a weekly block bootstrap to show how much these decisions depend on the dates sampled.
