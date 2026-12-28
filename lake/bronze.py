@@ -10,13 +10,12 @@ from datetime import datetime, timezone
 from http.client import HTTPException
 from pathlib import Path
 from urllib.request import urlopen
+from xml.etree import ElementTree
 from zipfile import ZipFile
 
 from pipeline import CSV_COLUMNS, ROOT, SOURCE_BUCKET, check_archive
 
 PINS = {s["month"][:7]: s for s in json.loads((ROOT / "sources.json").read_text())}
-
-
 PINS.update(json.loads((ROOT / "lake/pins.json").read_text()))
 
 
@@ -56,6 +55,20 @@ def inspect_zip(path, stem, parts=None):
         return expected
 
 
+def discover(month):
+    """Look up the exact NYC key, excluding Jersey City and other exports."""
+    partition(Path("."), month)
+    prefix = month.replace("-", "") + "-"
+    url = f"{SOURCE_BUCKET}?list-type=2&prefix={prefix}"
+    with urlopen(url, timeout=30) as response:
+        listing = ElementTree.parse(response)
+    for entry in listing.findall("{*}Contents"):
+        key = entry.findtext("{*}Key")
+        if key == prefix + "citibike-tripdata.zip":
+            return key, int(entry.findtext("{*}Size"))
+    raise FileNotFoundError(f"No monthly NYC archive for {month}")
+
+
 def acquire(root, month, replacement=None):
     folder = partition(root / "bronze", month)
     folder.mkdir(parents=True, exist_ok=True)
@@ -72,9 +85,10 @@ def acquire(root, month, replacement=None):
         path = Path(tmp) / name
         for attempt in range(3):
             try:
+                expected_size = pin["bytes"] if pin else discover(month)[1]
                 with urlopen(url, timeout=120) as response, path.open("wb") as out:
                     shutil.copyfileobj(response, out, 1024**2)
-                    if int(response.headers.get("Content-Length", out.tell())) != out.tell():
+                    if expected_size != out.tell():
                         raise IOError("Short download")
                 break
             except (OSError, HTTPException):
