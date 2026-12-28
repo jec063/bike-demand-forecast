@@ -4,6 +4,12 @@
 
 The prediction target is the number of observed trips with a given start station ID and a start time in the hour. The counts reflect the rides in Citi Bike’s published histories and omit rides the publisher filters out. Trips without a start station ID are excluded from station counts.
 
+## Data lake and station analytics
+
+[Build the local lake](docs/lake.md) · [Explore the executed notebook](notebooks/station_activity.ipynb) · [Review engineering results](reports/lake_engineering.md)
+
+Seven monthly NYC archives supply 21.5 million trips for validation and six months of station activity. The DuckDB workflow writes monthly Parquet partitions, tracks rejected rows and supports snapshot transfers to local storage, Azure Blob or ADLS Gen2. The engineering report records verification by backend.
+
 ## Shortlist the busiest stations for an hour
 
 Rank the ten selected stations by expected departures for a historical October hour. Choose how many stations to review with `--budget`. Both commands use the bundled snapshot and Python’s standard library.
