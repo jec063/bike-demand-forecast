@@ -4,3 +4,6 @@ build/
 *.zip
 *.part
 data/
+*.parquet
+.ipynb_checkpoints/
+.env
