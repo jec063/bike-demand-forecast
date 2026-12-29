@@ -69,7 +69,7 @@ def discover(month):
     raise FileNotFoundError(f"No monthly NYC archive for {month}")
 
 
-def acquire(root, month, replacement=None):
+def acquire(root, month, replacement=None, *, on_retry=None):
     folder = partition(root / "bronze", month)
     folder.mkdir(parents=True, exist_ok=True)
     active = folder / "active.json"
@@ -94,6 +94,8 @@ def acquire(root, month, replacement=None):
             except (OSError, HTTPException):
                 if attempt == 2:
                     raise
+                if on_retry:
+                    on_retry()
                 time.sleep(2**attempt)
         sha = digest(path)
         if pin:
