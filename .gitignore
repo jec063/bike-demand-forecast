@@ -7,3 +7,9 @@ data/
 *.parquet
 .ipynb_checkpoints/
 .env
+*.duckdb*
+warehouse/target/
+warehouse/logs/
+warehouse/.user.yml
+warehouse/dbt_packages/
+warehouse/target_dev/

@@ -1,0 +1,13 @@
+bike:
+  target: dev
+  outputs:
+    dev: &local
+      type: duckdb
+      path: "{{ env_var('BIKE_DB', 'bike.duckdb') }}"
+      threads: 1
+      settings:
+        threads: 2
+        memory_limit: 2400MB
+    test:
+      <<: *local
+      path: "{{ env_var('BIKE_TEST_DB', 'fixture.duckdb') }}"

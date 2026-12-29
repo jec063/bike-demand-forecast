@@ -1,0 +1,13 @@
+version: 2
+sources:
+  - name: silver
+    description: Verified 7A partitions by NYC ride end month.
+    tables:
+      - name: rides
+        description: Accepted rides with string endpoint IDs and local timestamps.
+        meta:
+          external_location: "read_parquet('{{ env_var('LAKE_ROOT', '../../lake') }}/silver/year=*/month=*/trips.parquet', hive_partitioning=false)"
+      - name: audits
+        description: Monthly source counts and hashes from the Silver commit marker.
+        meta:
+          external_location: "read_json_auto('{{ env_var('LAKE_ROOT', '../../lake') }}/silver/year=*/month=*/manifest.json', hive_partitioning=false)"

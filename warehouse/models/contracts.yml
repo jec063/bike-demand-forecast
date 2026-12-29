@@ -1,0 +1,505 @@
+version: 2
+models:
+- name: stg_trips
+  columns:
+  - name: ride_id
+    data_tests:
+    - not_null
+    description: Ride id (VARCHAR)
+  - name: member_casual
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - member
+          - casual
+    description: Member casual (VARCHAR)
+  - name: rideable_type
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - classic_bike
+          - electric_bike
+          - docked_bike
+    description: Rideable type (VARCHAR)
+  - name: started_at
+    description: Started at (TIMESTAMP)
+  - name: ended_at
+    description: Ended at (TIMESTAMP)
+  - name: start_station_id
+    description: Start station id (VARCHAR)
+  - name: end_station_id
+    description: End station id (VARCHAR)
+  - name: start_station_name
+    description: Start station name (VARCHAR)
+  - name: end_station_name
+    description: End station name (VARCHAR)
+  - name: start_lat
+    description: Start lat (DOUBLE)
+  - name: start_lng
+    description: Start lng (DOUBLE)
+  - name: end_lat
+    description: End lat (DOUBLE)
+  - name: end_lng
+    description: End lng (DOUBLE)
+  - name: duration_seconds
+    description: Duration seconds (DOUBLE)
+  - name: source_part
+    description: Source part (INTEGER)
+  - name: source_row
+    description: One-based data record within the CSV part (BIGINT)
+  description: 'Accepted Silver rides by end month including the March buffer. Key:
+    ride_id.'
+- name: stg_audits
+  description: 'Monthly acceptance count and content fingerprint. Key: archive_month.'
+  columns:
+  - name: archive_month
+    description: Archive month (DATE)
+    data_tests:
+    - not_null
+    - unique
+  - name: source_rows
+    description: Source rows (BIGINT)
+  - name: accepted
+    description: Accepted (BIGINT)
+  - name: checksum
+    description: SHA-256 of accepted Parquet file (VARCHAR)
+- name: int_events
+  description: 'One identified endpoint per ride and role. Bag projection drops ride
+    ID after filtering each clock independently. '
+  columns:
+  - name: station_id
+    description: Original text identifier, shared by start and end roles (VARCHAR)
+  - name: hour_local
+    description: Hour local (TIMESTAMP)
+  - name: endpoint
+    description: Endpoint (VARCHAR)
+  - name: member_casual
+    description: Member casual (VARCHAR)
+  - name: ended_at
+    description: Ended at (TIMESTAMP)
+- name: int_station_evidence
+  description: 'Station label and coordinate history by endpoint and month. Missing
+    labels retained. Key: station_id,label,endpoint,event_month.'
+  data_tests:
+  - grain:
+      arguments:
+        keys: station_id,label,endpoint,event_month
+  columns:
+  - name: station_id
+    description: Original text identifier, shared by start and end roles (VARCHAR)
+    data_tests:
+    - not_null
+  - name: label
+    description: Source station name (VARCHAR)
+  - name: endpoint
+    description: Endpoint (VARCHAR)
+    data_tests:
+    - not_null
+  - name: event_month
+    description: Event month (DATE)
+    data_tests:
+    - not_null
+  - name: first_seen
+    description: First seen (TIMESTAMP)
+  - name: last_seen
+    description: Last seen (TIMESTAMP)
+  - name: observations
+    description: Count of endpoint occurrences (BIGINT)
+  - name: latitude
+    description: Latitude (DOUBLE)
+  - name: longitude
+    description: Longitude (DOUBLE)
+- name: int_forecast_history
+  description: 'Sparse historical matches with a settled prior week. Apply coverage
+    controls before modelling. Key: station_id,hour_local.'
+  data_tests:
+  - grain:
+      arguments:
+        keys: station_id,hour_local
+  columns:
+  - name: station_id
+    description: Original text identifier, shared by start and end roles (VARCHAR)
+    data_tests:
+    - not_null
+  - name: hour_local
+    description: Hour local (TIMESTAMP)
+    data_tests:
+    - not_null
+  - name: source_hour
+    description: Source hour (TIMESTAMP)
+  - name: available_local
+    description: Later of hour close and latest observed trip end (TIMESTAMP)
+  - name: weekly_count
+    description: Prior week departures available by target time (BIGINT)
+- name: dim_station
+  description: 'Shared endpoint lookup using the most frequent observed label with
+    lexical tie break. Key: station_id.'
+  columns:
+  - name: station_id
+    description: Original text identifier, shared by start and end roles (VARCHAR)
+    data_tests:
+    - not_null
+    - unique
+  - name: first_seen
+    description: First seen (TIMESTAMP)
+  - name: last_seen
+    description: Last seen (TIMESTAMP)
+  - name: names
+    description: Names (BIGINT)
+  - name: observations
+    description: Count of endpoint occurrences (HUGEINT)
+  - name: latitude
+    description: Latitude (DOUBLE)
+  - name: longitude
+    description: Longitude (DOUBLE)
+  - name: lat_span
+    description: Lat span (DOUBLE)
+  - name: lng_span
+    description: Lng span (DOUBLE)
+  - name: label
+    description: Source station name (VARCHAR)
+- name: dim_membership_type
+  description: 'Observed rider classifications. Key: member_casual.'
+  columns:
+  - name: member_casual
+    description: Member casual (VARCHAR)
+    data_tests:
+    - not_null
+    - unique
+- name: dim_rideable_type
+  description: 'Observed bike classes. Key: rideable_type.'
+  columns:
+  - name: rideable_type
+    description: Rideable type (VARCHAR)
+    data_tests:
+    - not_null
+    - unique
+- name: dim_date
+  description: 'Local dates with seven-day boundary padding. Key: day.'
+  columns:
+  - name: day
+    description: Day (DATE)
+    data_tests:
+    - not_null
+    - unique
+  - name: weekend
+    description: Weekend (BOOLEAN)
+  - name: event_month
+    description: Event month (DATE)
+- name: dim_time
+  description: 'Wall-clock hours with commute bands independent of weekday. Key: clock_hour.'
+  columns:
+  - name: clock_hour
+    description: Clock hour (BIGINT)
+    data_tests:
+    - not_null
+    - unique
+  - name: commute_band
+    description: Commute band (BOOLEAN)
+- name: fct_trips
+  description: 'One accepted trip touching the event window at either endpoint. Null
+    endpoint IDs retained. Key: ride_id.'
+  columns:
+  - name: ride_id
+    description: Ride id (VARCHAR)
+    data_tests:
+    - not_null
+  - name: started_at
+    description: Started at (TIMESTAMP)
+  - name: ended_at
+    description: Ended at (TIMESTAMP)
+  - name: start_station_id
+    description: Start station id (VARCHAR)
+  - name: end_station_id
+    description: End station id (VARCHAR)
+  - name: start_station_name
+    description: Start station name (VARCHAR)
+  - name: end_station_name
+    description: End station name (VARCHAR)
+  - name: start_lat
+    description: Start lat (DOUBLE)
+  - name: start_lng
+    description: Start lng (DOUBLE)
+  - name: end_lat
+    description: End lat (DOUBLE)
+  - name: end_lng
+    description: End lng (DOUBLE)
+  - name: rideable_type
+    description: Rideable type (VARCHAR)
+  - name: member_casual
+    description: Member casual (VARCHAR)
+  - name: duration_seconds
+    description: Duration seconds (DOUBLE)
+  - name: source_part
+    description: Source part (INTEGER)
+  - name: source_row
+    description: One-based data record within the CSV part (BIGINT)
+  - name: start_day
+    description: Start day (DATE)
+  - name: start_hour
+    description: Start hour (BIGINT)
+  - name: end_day
+    description: End day (DATE)
+  - name: end_hour
+    description: End hour (BIGINT)
+- name: fct_station_hourly
+  data_tests:
+  - grain:
+      arguments:
+        keys: station_id, hour_local
+  description: 'Known endpoint activity in a local hour. Unobserved side counts zero.
+    Key: station_id,hour_local.'
+  columns:
+  - name: station_id
+    description: Original text identifier, shared by start and end roles (VARCHAR)
+    data_tests:
+    - not_null
+  - name: hour_local
+    description: Hour local (TIMESTAMP)
+    data_tests:
+    - not_null
+  - name: departures
+    description: Observed starts with known station ID (BIGINT)
+  - name: arrivals
+    description: Observed ends with known station ID (BIGINT)
+  - name: members
+    description: Departures by members at identified stations (BIGINT)
+  - name: available_local
+    description: Later of hour close and latest observed trip end (TIMESTAMP)
+- name: fct_station_daily
+  description: 'Active station days and cross-month rolling demand. Key: station_id,day.'
+  data_tests:
+  - grain:
+      arguments:
+        keys: station_id,day
+  columns:
+  - name: station_id
+    description: Original text identifier, shared by start and end roles (VARCHAR)
+    data_tests:
+    - not_null
+  - name: day
+    description: Day (DATE)
+    data_tests:
+    - not_null
+  - name: departures
+    description: Observed starts with known station ID (BIGINT)
+  - name: arrivals
+    description: Observed ends with known station ID (BIGINT)
+  - name: members
+    description: Departures by members at identified stations (BIGINT)
+  - name: net_out
+    description: Departures less arrivals (BIGINT)
+  - name: rolling_mean
+    description: Average across active days in the last seven calendar days (DOUBLE)
+- name: mart_station_performance
+  description: 'Monthly demand rank and adjacent-month changes, null across gaps.
+    Key: station_id,event_month.'
+  data_tests:
+  - grain:
+      arguments:
+        keys: station_id,event_month
+  columns:
+  - name: station_id
+    description: Original text identifier, shared by start and end roles (VARCHAR)
+    data_tests:
+    - not_null
+  - name: event_month
+    description: Event month (DATE)
+    data_tests:
+    - not_null
+  - name: departures
+    description: Observed starts with known station ID (HUGEINT)
+  - name: arrivals
+    description: Observed ends with known station ID (HUGEINT)
+  - name: active_day_mean
+    description: Active day mean (DOUBLE)
+  - name: peak_day
+    description: Peak day (BIGINT)
+  - name: demand_rank
+    description: Demand rank (BIGINT)
+  - name: previous_month
+    description: Previous month (DATE)
+  - name: previous_trips
+    description: Previous trips (HUGEINT)
+  - name: next_active_month
+    description: Next active month (DATE)
+  - name: monthly_change
+    description: Monthly change (HUGEINT)
+- name: mart_peak_hour_demand
+  description: 'Demand per observed system hour by day type. Key: weekend,clock_hour.'
+  data_tests:
+  - grain:
+      arguments:
+        keys: weekend,clock_hour
+  columns:
+  - name: weekend
+    description: Weekend (BOOLEAN)
+    data_tests:
+    - not_null
+  - name: clock_hour
+    description: Clock hour (BIGINT)
+    data_tests:
+    - not_null
+  - name: observed_hours
+    description: Observed hours (BIGINT)
+  - name: mean_departures
+    description: Mean departures (DOUBLE)
+  - name: member_share
+    description: Member departures divided by known departures (DOUBLE)
+  - name: peak_rank
+    description: Peak rank (BIGINT)
+- name: mart_station_flow
+  description: 'Cumulative net departures and persistence across active months. Key:
+    station_id.'
+  columns:
+  - name: station_id
+    description: Original text identifier, shared by start and end roles (VARCHAR)
+    data_tests:
+    - not_null
+    - unique
+  - name: departures
+    description: Observed starts with known station ID (HUGEINT)
+  - name: arrivals
+    description: Observed ends with known station ID (HUGEINT)
+  - name: net_out
+    description: Departures less arrivals (HUGEINT)
+  - name: active_months
+    description: Active months (BIGINT)
+  - name: outbound_months
+    description: Outbound months (BIGINT)
+  - name: imbalance_rank
+    description: Imbalance rank (BIGINT)
+- name: mart_membership_behaviour
+  description: 'Start-month segment including unidentified origins. Key: event_month,member_casual.'
+  data_tests:
+  - grain:
+      arguments:
+        keys: event_month,member_casual
+  columns:
+  - name: event_month
+    description: Event month (DATE)
+    data_tests:
+    - not_null
+  - name: member_casual
+    description: Member casual (VARCHAR)
+    data_tests:
+    - not_null
+  - name: trips
+    description: Trips (BIGINT)
+  - name: departures
+    description: Observed starts with known station ID (BIGINT)
+  - name: stations
+    description: Stations (BIGINT)
+  - name: mean_seconds
+    description: Mean seconds (DOUBLE)
+  - name: median_seconds
+    description: Median seconds (DOUBLE)
+  - name: commute_trips
+    description: "Weekday starts during 07\u201309 or 16\u201318 local hours inclusive\
+      \ (BIGINT)"
+- name: mart_monthly_demand
+  description: 'Station flows, membership mix and top-ten concentration including
+    ties. Key: event_month.'
+  columns:
+  - name: event_month
+    description: Event month (DATE)
+    data_tests:
+    - not_null
+    - unique
+  - name: departures
+    description: Observed starts with known station ID (HUGEINT)
+  - name: arrivals
+    description: Observed ends with known station ID (HUGEINT)
+  - name: top_ten_share
+    description: Top ten share (DOUBLE)
+  - name: members
+    description: Departures by members at identified stations (HUGEINT)
+  - name: member_share
+    description: Member departures divided by known departures (DOUBLE)
+  - name: cumulative_departures
+    description: Cumulative departures (HUGEINT)
+- name: mart_demand_volatility
+  description: 'Population spread and upper tail across active hours. Key: station_id.'
+  columns:
+  - name: station_id
+    description: Original text identifier, shared by start and end roles (VARCHAR)
+    data_tests:
+    - not_null
+    - unique
+  - name: active_hours
+    description: Active hours (BIGINT)
+  - name: hourly_sd
+    description: Population standard deviation of departures per active hour (DOUBLE)
+  - name: p95
+    description: 95th percentile of hourly departures (DOUBLE)
+  - name: peak
+    description: Peak (BIGINT)
+- name: mart_data_quality
+  description: 'Archive admission, endpoint completeness and manifest parity. Key:
+    archive_month.'
+  columns:
+  - name: archive_month
+    description: Archive month (DATE)
+    data_tests:
+    - not_null
+    - unique
+  - name: scanned
+    description: Scanned (BIGINT)
+  - name: start_complete
+    description: Start complete (DOUBLE)
+  - name: end_complete
+    description: End complete (DOUBLE)
+  - name: source_rows
+    description: Source rows (BIGINT)
+  - name: accepted
+    description: Accepted (BIGINT)
+  - name: checksum
+    description: SHA-256 of accepted Parquet file (VARCHAR)
+  - name: quarantine_rate
+    description: Quarantine rate (DOUBLE)
+- name: mart_identity_review
+  description: 'Trailing-zero hypotheses only. Null flows indicate missing analytical
+    activity. Key: station_id,candidate.'
+  data_tests:
+  - grain:
+      arguments:
+        keys: station_id,candidate
+  columns:
+  - name: station_id
+    description: Original text identifier, shared by start and end roles (VARCHAR)
+    data_tests:
+    - not_null
+  - name: candidate
+    description: Candidate (VARCHAR)
+    data_tests:
+    - not_null
+  - name: label
+    description: Source station name (VARCHAR)
+  - name: candidate_label
+    description: Candidate label (VARCHAR)
+  - name: observations
+    description: Count of endpoint occurrences (HUGEINT)
+  - name: candidate_observations
+    description: Candidate observations (HUGEINT)
+  - name: names
+    description: Names (BIGINT)
+  - name: candidate_names
+    description: Candidate names (BIGINT)
+  - name: overlap_from
+    description: Overlap from (TIMESTAMP)
+  - name: overlap_until
+    description: Overlap until (TIMESTAMP)
+  - name: metres
+    description: Approximate local distance between mean group centroids (DOUBLE)
+  - name: net_out
+    description: Departures less arrivals (HUGEINT)
+  - name: candidate_net
+    description: Candidate net (HUGEINT)
+  - name: combined_net
+    description: Hypothetical net if this pair alone were combined (HUGEINT)
+  - name: status
+    description: Status (VARCHAR)

@@ -1,0 +1,9 @@
+[sqlfluff]
+dialect = duckdb
+templater = dbt
+rules = LT01,LT02,CP01
+[sqlfluff:templater:dbt]
+profiles_dir = .
+project_dir = .
+[sqlfluff:rules:capitalisation.keywords]
+capitalisation_policy = lower
