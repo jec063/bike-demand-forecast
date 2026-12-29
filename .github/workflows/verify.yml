@@ -24,11 +24,17 @@ jobs:
           cache-dependency-path: |
             requirements.txt
             requirements-browser.txt
+            requirements-warehouse.txt
       - name: Install Python dependencies
-        run: python -m pip install -r requirements-browser.txt
+        run: python -m pip install -r requirements-browser.txt -r requirements-warehouse.txt
       - name: Check the pipeline and published snapshot
         run: python -m unittest discover -s tests -v
       - name: Install Chromium
         run: python -m playwright install --with-deps chromium
       - name: Exercise the dashboard
         run: python -m unittest discover -s tests/browser -v
+      - name: Compile, build, test and replay corrected fixture partitions
+        run: python warehouse/check_incremental.py
+      - name: Lint DuckDB models and tests
+        working-directory: warehouse
+        run: sqlfluff lint models tests
