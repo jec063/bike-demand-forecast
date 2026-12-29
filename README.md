@@ -32,6 +32,14 @@ Seven end-month archives supply six months of station activity from September 20
 
 [Lake architecture](docs/lake.md) · [Analytical SQL](sql/lake) · [Lake notebook](notebooks/station_activity.ipynb) · [Dimensional model](docs/warehouse.md#grain-and-dependencies) · [dbt lineage](docs/lineage.png) · [KPI definitions](docs/kpis.md) · [Storage benchmark](reports/lake_benchmark.md) · [Warehouse benchmark](reports/warehouse.md#build-measurements)
 
+## Recovering a lake snapshot
+
+[Milestone 7C](docs/azure.md) adds incremental file transfers and verified restores. A local Azurite Blob test uploaded 11 synthetic files and sent zero bytes on the repeat run. In a separate local test, a February 2026 snapshot restored 1,219,436 accepted trips and 600,136 station-hours. [Verification details](reports/azure-verification.md)
+
+The [offline demo](docs/azure.md#reproduce-offline) needs no cloud account. Azurite emulates Blob Storage locally. Gen2 SDK calls were tested with mocks and Bicep templates were compiled locally. No Azure infrastructure was deployed.
+
+**Next milestone · Local orchestration with Apache Airflow** (planned). The goal is to schedule the existing ingestion, validation and dbt steps on a local machine. Future milestones must run with free, open-source or already available local resources, without payment details, subscriptions or cloud credits.
+
 ## When two station IDs change the ranking
 
 At E 17 St & Broadway, the original archives contain both `5980.10` and `5980.1`. They ranked first and second by absolute imbalance. Combining just these IDs would leave 443 more arrivals than departures and move the pair to **216th**.

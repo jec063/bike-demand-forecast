@@ -4,6 +4,8 @@
 
 **Status** — tested on Linux with local files, Azurite Blob and mocked SDKs. No live Azure deployment or identity verification.
 
+Start with the [offline exercise](#reproduce-offline). The Azure SDK adapters and Bicep templates remain available for optional future deployment. The roadmap requires no Azure subscription, student credits or billing information.
+
 ## Architecture and lineage
 
 ```mermaid

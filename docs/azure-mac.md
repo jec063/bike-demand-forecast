@@ -1,4 +1,6 @@
-# Mac walkthrough · from a local test to an approved Azure experiment
+# Mac walkthrough · local testing and optional Azure reference
+
+**For this project, follow the [offline exercise](azure.md#reproduce-offline) and optionally [run Azurite](#optional-blob-emulator).** Skip registration, Azure CLI setup and all live procedures. The account and deployment notes below are retained for possible future use.
 
 These instructions were prepared on Linux. macOS execution, student eligibility, cloud access, deployment and charges remain unverified. Keep credentials and identity details on your device.
 

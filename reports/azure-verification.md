@@ -11,10 +11,14 @@ Baseline reviewed at `ad62ac3bca53f4c733852601c32ff20d17881f4d`. The 7A adapters
 | Checksums, schemas, totals and restore | Yes | Real February and fixtures | Synthetic | — | Unverified | Download live objects |
 | Corrections, interruption and corruption | Yes | Fault injection | — | Retry | Unverified | Service-specific failures |
 | Reports and monitoring | Yes | JSON and summary | JSON and summary | Redaction | Unverified | Portal metrics and invoice |
-| Forecasts, browser and dbt | Existing | Regressions pass | — | — | — | No model refit or hosted CI run |
+| Forecasts, browser and dbt | Existing | Regressions pass | — | — | — | No model refit |
 | Mac guide and student access | Written | Linux commands only | — | — | Unverified | Confirm Mac setup and eligibility |
 
 A dash indicates no test in that environment. No subscription, cloud deployment, Azure screenshots or observed charges are claimed.
+
+## Test environments
+
+The [GitHub Actions workflow](https://github.com/jec063/bike-demand-forecast/actions/workflows/verify.yml) runs offline Python tests including SDK mocks, Chromium, dbt fixtures and SQL lint. The two Azurite tests and the live Gen2 test are opt-in and skipped there. The emulator results and Bicep compilation below come from separate local runs. Future project work requires no Azure account.
 
 ## Results
 
