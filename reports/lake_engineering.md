@@ -51,3 +51,5 @@ The starting main commit was e07a1cf. Local branch `feature/data-lake-foundation
 ## Handoff to 7B
 
 The monthly inputs, separately named SQL models, key contracts and reconciliation checks are ready for a dbt prototype. Start with the hourly endpoint join and compare output keys and totals against these partitions. Resolve station aliases before using imbalance for operational decisions. Shared concurrent writers, cloud orchestration, Spark, BI and live feed validation remain future work.
+
+For the February workload above, the measured storage reduction was 82.6% (one minus the Parquet-to-CSV byte ratio). The ratio of median aggregation times was 18.7× (CSV divided by Parquet). Cached Bronze and Silver ingestion took 98.0% less time than a fresh network download and build. These comparisons describe the stated dataset, machine, cache and query only. [Trial timings and method](lake_benchmark.md)
