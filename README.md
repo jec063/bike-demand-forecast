@@ -10,6 +10,34 @@ The prediction target is the number of observed trips with a given start station
 
 Seven monthly NYC archives supply 21.5 million trips for validation and six months of station activity. The DuckDB workflow writes monthly Parquet partitions, tracks rejected rows and supports snapshot transfers to local storage, Azure Blob or ADLS Gen2. The engineering report records verification by backend.
 
+## dbt analytical warehouse
+
+Python, DuckDB, dbt Core and SQLFluff support a warehouse with five dimensions, three facts and eight marts. The September–February analysis found five station IDs in the top ten every month. Two spellings of E 17 St & Broadway ranked first and second for absolute flow imbalance. A hypothetical merge would put the pair at rank 216.
+
+```mermaid
+flowchart LR
+    A[Bronze ZIP] --> B[Silver Parquet]
+    B --> C[Trip fact]
+    C --> D[Hourly fact] --> E[Daily fact] --> F[BI marts]
+    B --> G[Independent Gold reference]
+    S[Station in two roles] --- C
+    T[Date and time] --- C
+    R[Membership and bike class] --- C
+    S --- D
+    S --- E
+```
+
+After the [lake setup](docs/lake.md), run the warehouse from the repository root with the environment active.
+
+```sh
+python -m pip install -r requirements-warehouse.txt
+cd warehouse
+dbt build
+python reconcile.py
+```
+
+[Warehouse guide](docs/warehouse.md) · [Executed analysis](notebooks/warehouse.ipynb) · [KPI dictionary](docs/kpis.md) · [Results and limitations](reports/warehouse.md) · [dbt lineage](docs/lineage.png)
+
 ## Shortlist the busiest stations for an hour
 
 Rank the ten selected stations by expected departures for a historical October hour. Choose how many stations to review with `--budget`. Both commands use the bundled snapshot and Python’s standard library.
