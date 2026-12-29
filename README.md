@@ -4,7 +4,7 @@
 
 How many trips will leave a station in the next hour? This project follows **21.5 million NYC trip records** through a data lake and dimensional warehouse, then explores how station identity and reporting delays affect decisions. A separate historical forecasting experiment compares a weekly baseline with gradient boosting at ten stations.
 
-[Run the demo](#run-the-demo) · [Explore the analysis](notebooks/warehouse.ipynb) · [Open the dashboard guide](FORECASTING.md#october-forecast-dashboard) · [Reproduce the warehouse](docs/warehouse.md)
+[Run the demo](#run-the-demo) · [Explore the analysis](notebooks/warehouse.ipynb) · [Open the dashboard guide](FORECASTING.md#october-forecast-dashboard) · [Reproduce the warehouse](docs/warehouse.md) · [Test incremental lake storage locally](docs/azure.md)
 
 | Layer | Implementation | Evidence |
 | --- | --- | --- |
