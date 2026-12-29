@@ -63,3 +63,20 @@ The trip view applies additional endpoint eligibility logic and avoids copying a
 - The GitHub workflow now includes fixtures and lint. Hosted CI, genuine Azure services, macOS, live data availability and authoritative station identity remain unverified. No cloud deployment was performed.
 
 The dimensional contracts and reconciled totals are ready for a 7C integration prototype. Before using them in scheduled reporting, establish source freshness monitoring, validate station crosswalks, test concurrent publication and benchmark larger refresh windows. The current implementation assumes a single writer and validated monthly inputs.
+
+## How the reporting populations differ
+
+Citi Bike groups these archives by the month a ride ends. Of 21,508,661 accepted rides, 931 began before September and 2,945,294 began in March. Removing both groups gives 18,562,436 starts in the six-month membership analysis. The trip fact also retains the 931 earlier starts for their in-window arrivals. Of 18,562,934 rides ending in the reporting window, 57,007 lacked a destination ID, leaving 18,505,927 station arrivals.
+
+| Start month | Membership trips | Missing origin | Station departures | Ended next month, included in trips |
+| --- | ---: | ---: | ---: | ---: |
+| Sep 2025 | 5,287,099 | 2,117 | 5,284,982 | 639 |
+| Oct 2025 | 4,732,219 | 3,143 | 4,729,076 | 1,097 |
+| Nov 2025 | 3,415,471 | 1,344 | 3,414,127 | 137 |
+| Dec 2025 | 2,091,663 | 1,190 | 2,090,473 | 266 |
+| Jan 2026 | 1,816,286 | 1,336 | 1,814,950 | 171 |
+| Feb 2026 | 1,219,698 | 1,117 | 1,218,581 | 433 |
+
+Each monthly difference equals the count of starts without origin IDs. The final column is a subset of the first numeric column. Including March as a reporting month would require the next archive and a new validation window.
+
+For the first six days of October through February, an independent station self-join averaged active days between each date and six days earlier. All 63,380 results agreed with the dbt range window within 0.00000001 trips. Of these, 60,747 differed from a window restarted on the first of each month.

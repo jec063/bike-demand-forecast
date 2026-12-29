@@ -68,6 +68,7 @@ def exercise(root):
     run("build", "--full-refresh")
     assert updated == fingerprint(database)
     run("test")
+    run("docs", "generate", "--static")
     print("Initial and corrected fingerprints", initial, updated, flush=True)
     write_month(root, "2025-10", replacement + [replacement[0]])
     with duckdb.connect(str(database)) as db:
