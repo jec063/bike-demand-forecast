@@ -4,7 +4,7 @@
 
 How many trips will leave a station in the next hour? This project follows **21.5 million NYC trip records** through a data lake and dimensional warehouse, then explores how station identity and reporting delays affect decisions. A separate historical forecasting experiment compares a weekly baseline with gradient boosting at ten stations.
 
-[Run the demo](#run-the-demo) · [Explore the analysis](notebooks/warehouse.ipynb) · [Open the dashboard guide](FORECASTING.md#october-forecast-dashboard) · [Reproduce the warehouse](docs/warehouse.md)
+[Run the demo](#run-the-demo) · [Explore the analysis](notebooks/warehouse.ipynb) · [Open the dashboard guide](FORECASTING.md#october-forecast-dashboard) · [Reproduce the warehouse](docs/warehouse.md) · [Test incremental lake storage locally](docs/azure.md)
 
 | Layer | Implementation | Evidence |
 | --- | --- | --- |
@@ -31,6 +31,14 @@ flowchart LR
 Seven end-month archives supply six months of station activity from September 2025 through February 2026. March contributes 433 late-ending February trips. Five station IDs ranked in the top ten every month. Weekday departures peaked at 17:00 and weekend departures at 14:00.
 
 [Lake architecture](docs/lake.md) · [Analytical SQL](sql/lake) · [Lake notebook](notebooks/station_activity.ipynb) · [Dimensional model](docs/warehouse.md#grain-and-dependencies) · [dbt lineage](docs/lineage.png) · [KPI definitions](docs/kpis.md) · [Storage benchmark](reports/lake_benchmark.md) · [Warehouse benchmark](reports/warehouse.md#build-measurements)
+
+## Recovering a lake snapshot
+
+[Milestone 7C](docs/azure.md) adds incremental file transfers and verified restores. A local Azurite Blob test uploaded 11 synthetic files and sent zero bytes on the repeat run. In a separate local test, a February 2026 snapshot restored 1,219,436 accepted trips and 600,136 station-hours. [Verification details](reports/azure-verification.md)
+
+The [offline demo](docs/azure.md#reproduce-offline) needs no cloud account. Azurite emulates Blob Storage locally. Gen2 SDK calls were tested with mocks and Bicep templates were compiled locally. No Azure infrastructure was deployed.
+
+**Next milestone · Local orchestration with Apache Airflow** (planned). The goal is to schedule the existing ingestion, validation and dbt steps on a local machine. Future milestones must run with free, open-source or already available local resources, without payment details, subscriptions or cloud credits.
 
 ## When two station IDs change the ranking
 

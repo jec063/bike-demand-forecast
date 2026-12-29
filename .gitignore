@@ -13,3 +13,6 @@ warehouse/logs/
 warehouse/.user.yml
 warehouse/dbt_packages/
 warehouse/target_dev/
+infra/*.json
+infra/*.local.bicepparam
+*.audit.json
